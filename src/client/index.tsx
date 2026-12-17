@@ -1,15 +1,15 @@
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
-import { type DshLoaderUi } from '@dsh-plugin/dsh-loader/client';
+import { mountPluginConfig } from '@dsh-plugin/dsh-config-api/client';
 import { Button, DshProvider, Field, Icon, IconButton, Input, Modal, type InputRef } from '@dsh-plugin/dsh-ui-components';
 import { groupFor, type GroupChange } from '../model.js';
 import { GroupStore, errorText } from './store.js';
-import { attachSidebar, type SidebarList } from './sidebar.js';
+import { attachSidebar, type DomSettledUi, type SidebarList } from './sidebar.js';
 import { css } from './style.js';
 
 export const name = '@dsh-plugin/dsh-workspace-group';
-export const inject = ['dshLoaderUi', 'contextMenus'];
+export const inject = ['contextMenus'];
 
 // 保持样式引用稳定，避免保存状态更新时重复同步浮层主题变量。
 const sidebarProviderStyle: React.CSSProperties = { display: 'contents' };
@@ -42,15 +42,106 @@ interface ContextMenus {
 }
 
 interface ClientContext {
-  dshLoaderUi: DshLoaderUi;
   contextMenus: ContextMenus;
+  get?(key: string): unknown;
   effect(callback: () => (() => void), label?: string): void;
+}
+
+function createWorkspaceDomUi(): DomSettledUi & {
+  mountToolbarAnchor(find: () => Element[], renderComponent: () => React.ReactElement): () => void;
+} {
+  const listeners = new Set<() => void>();
+  let observer: MutationObserver | undefined;
+  let frame = 0;
+
+  const schedule = (): void => {
+    if (frame || listeners.size === 0) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    });
+  };
+
+  const onDomSettled = (listener: () => void): (() => void) => {
+    listeners.add(listener);
+    if (!observer) {
+      const root = document.body ?? document.documentElement;
+      if (root) {
+        observer = new MutationObserver(schedule);
+        observer.observe(root, { childList: true, subtree: true });
+      }
+    }
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+        observer?.disconnect();
+        observer = undefined;
+      }
+    };
+  };
+
+  const mountToolbarAnchor = (find: () => Element[], renderComponent: () => React.ReactElement): (() => void) => {
+    const mounted = new Map<Element, { node: HTMLElement; root: ReturnType<typeof createRoot> }>();
+    const sync = (): void => {
+      const targets = new Set<Element>();
+      for (const target of find()) {
+        if (target?.parentElement) {
+          targets.add(target);
+        }
+      }
+      for (const [target, entry] of mounted) {
+        if (!targets.has(target) || !entry.node.isConnected) {
+          entry.root.unmount();
+          entry.node.remove();
+          mounted.delete(target);
+        }
+      }
+      for (const target of targets) {
+        if (mounted.has(target)) continue;
+        const node = document.createElement('span');
+        node.dataset.wgSlot = 'workspace-group:create';
+        target.parentElement!.insertBefore(node, target);
+        const root = createRoot(node);
+        root.render(renderComponent());
+        mounted.set(target, { node, root });
+      }
+    };
+    const off = onDomSettled(sync);
+    sync();
+    return () => {
+      off();
+      for (const entry of mounted.values()) {
+        entry.root.unmount();
+        entry.node.remove();
+      }
+      mounted.clear();
+    };
+  };
+
+  return { onDomSettled, mountToolbarAnchor };
 }
 
 /** 安装侧边栏分区与宿主右键菜单，所有资源随 Cordis 作用域清理。 */
 export function apply(ctx: ClientContext): void {
+  const clientCtx: Parameters<typeof mountPluginConfig>[0] = {
+    ...(ctx.get?.('slots') ? { slots: ctx.get('slots') as Parameters<typeof mountPluginConfig>[0]['slots'] } : {}),
+    get: key => ctx.get?.(key),
+    effect: fn => ctx.effect(() => fn() ?? (() => {})),
+  };
+  mountPluginConfig(clientCtx, {
+    id: 'dsh-workspace-group',
+    packageName: name,
+  });
+
   ctx.effect(() => {
     const store = new GroupStore();
+    const domUi = createWorkspaceDomUi();
     const style = document.createElement('style');
     style.dataset.pluginCss = name;
     style.textContent = css;
@@ -74,7 +165,7 @@ export function apply(ctx: ClientContext): void {
     }
     const attach = () => {
       const sidebar = attachSidebar({
-        ui: ctx.dshLoaderUi,
+        ui: domUi,
         read: () => store.getSnapshot().value,
         move: (workspaceId, groupId) => {
           if (!store.getSnapshot().ready) {
@@ -87,21 +178,15 @@ export function apply(ctx: ClientContext): void {
         },
         changed: next => { lists = next; render(); },
       });
-      const offAnchor = ctx.dshLoaderUi.defineAnchor('workspace-group.toolbar', {
-        describe: '工作区标题工具栏中的搜索入口',
-        find: () => [...document.querySelectorAll('[data-sidebar-workspace-header] input')]
+      const offToolbar = domUi.mountToolbarAnchor(
+        () => [...document.querySelectorAll('[data-sidebar-workspace-header] input')]
           .map(input => input.parentElement!.parentElement!),
-        insert: 'before',
-      });
-      const offToolbar = ctx.dshLoaderUi.mountReact('workspace-group.toolbar', {
-        id: 'workspace-group:create',
-        component: () => <CreateGroupButton store={store} open={open} />,
-      });
+        () => <CreateGroupButton store={store} open={open} />,
+      );
       return {
         update: sidebar.update,
         dispose() {
           offToolbar();
-          offAnchor();
           sidebar.dispose();
         },
       };

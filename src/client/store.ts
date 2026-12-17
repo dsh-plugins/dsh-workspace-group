@@ -1,11 +1,11 @@
-import { createConfigClient, type ConfigView } from '@dsh-plugin/dsh-loader/client';
+import { createConfigClient, defaultConfigRoutePrefix, type ConfigView } from '@dsh-plugin/dsh-config-api/client';
 import { changeState, validateState, type GroupChange, type GroupState } from '../model.js';
 
 const configId = 'dsh-workspace-group';
 
 /** 分区写入按顺序执行，使用服务端修订号避免覆盖其他窗口的修改。 */
 export class GroupStore {
-  private readonly client = createConfigClient(globalThis.fetch.bind(globalThis), url => new EventSource(url));
+  private readonly client = createConfigClient(globalThis.fetch.bind(globalThis), url => new EventSource(url), defaultConfigRoutePrefix(configId));
   private readonly listeners = new Set<() => void>();
   private readonly controller = new AbortController();
   private queue: Promise<unknown> = Promise.resolve();

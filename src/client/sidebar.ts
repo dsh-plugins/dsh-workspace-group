@@ -1,6 +1,9 @@
-import type { DshLoaderUi } from '@dsh-plugin/dsh-loader/client';
 import { groupFor, type GroupState } from '../model.js';
 import { groupAt } from './drop-target.js';
+
+export interface DomSettledUi {
+  onDomSettled(listener: () => void): () => void;
+}
 
 const rowSelector = '[data-row-key^="workspace:"][role="treeitem"]';
 const headerSelector = '[data-wg-header]';
@@ -22,7 +25,7 @@ export interface SidebarList {
 
 /** 观察宿主列表并绑定拖动手势，卸载时复原所有属性和样式。 */
 export function attachSidebar(options: {
-  ui: DshLoaderUi;
+  ui: DomSettledUi;
   read(): GroupState;
   move(workspaceId: string, groupId: string): void;
   changed(lists: SidebarList[]): void;

@@ -1,12 +1,33 @@
-import type { CordisContext, HostAPI } from '@dsh-plugin/dsh-loader';
-import { defineConfig } from '@dsh-plugin/dsh-loader/config';
+import { defineConfig, registerPluginConfig } from '@dsh-plugin/dsh-config-api/host';
 
 export const name = '@dsh-plugin/dsh-workspace-group';
-export const inject = ['dshLoader'];
+export const inject: readonly string[] = [];
 
-/** 交由 loader 管理当前配置档案的分区数据、鉴权和修订号。 */
-export async function apply(ctx: CordisContext & { dshLoader: HostAPI }): Promise<void> {
-  await ctx.dshLoader.config.register(ctx, defineConfig({
+interface HostContext {
+  baseUrl?: string;
+  get(key: string): unknown;
+  effect(fn: () => (() => void) | void, name?: string): unknown;
+  inject?(deps: readonly string[], callback: (ctx: HostContext) => void): void;
+}
+
+/** 通过 @dsh-plugin/dsh-config-api 管理当前配置档案的分区数据、鉴权和修订号。 */
+export async function apply(ctx: HostContext): Promise<void> {
+  const injectFn = ctx.inject;
+  const configCtx: Parameters<typeof registerPluginConfig>[0] = {
+    ...(ctx.baseUrl === undefined ? {} : { baseUrl: ctx.baseUrl }),
+    get: key => ctx.get(key),
+    ...(typeof injectFn === 'function'
+      ? {
+          inject: (names, cb) => injectFn.call(ctx, names, scope => cb({
+            ...(scope.baseUrl === undefined ? {} : { baseUrl: scope.baseUrl }),
+            get: key => scope.get(key),
+            effect: fn => scope.effect(() => fn() ?? (() => {})),
+          })),
+        }
+      : {}),
+    effect: fn => ctx.effect(() => fn() ?? (() => {})),
+  };
+  await registerPluginConfig(configCtx, defineConfig({
     id: 'dsh-workspace-group', packageName: name, title: '工作区分区',
     description: '在侧边栏点击“新建分区”，或通过工作区右键菜单管理归属。删除分区后，工作区会返回“项目”。',
     fields: [
@@ -27,5 +48,5 @@ export async function apply(ctx: CordisContext & { dshLoader: HostAPI }): Promis
       },
       { type: 'boolean', key: 'defaultCollapsed', label: '折叠默认分区', hidden: true, default: false },
     ],
-  }));
+  }), { moduleUrl: import.meta.url });
 }
