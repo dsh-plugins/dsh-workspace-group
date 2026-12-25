@@ -8,26 +8,42 @@
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "exports": {
-    ".": { "types": "./lib/index.d.ts", "default": "./lib/index.js" },
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
     "./client": "./lib/client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["lib", "cordis.patch.yml", "locale", "icon.svg", "README.md", "docs", "LICENSE"],
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "docs",
+    "LICENSE"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit",
     "build": "tsc && tsdown --config tsdown.client.config.mjs",
     "test": "tsx --test tests/*.test.ts",
     "prepack": "pnpm run build"
   },
-  "engines": { "node": "^24.22.3 || >=26.13.1", "dsh": "^0.3.0-rc.3" },
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "^0.4.0-alpha.1"
+  },
   "dependencies": {
     "@dsh-plugin/dsh-config-api": "^0.1.1"
   },
-  "peerDependencies": { "@deepseek-ai/cordis": "^4.2.1" },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.2.2-alpha.3"
+  },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/cordis": "4.2.2-alpha.3",
     "@dsh-plugin/dsh-ui-components": "^0.2.0",
     "@types/node": "^24.13.3",
     "@types/react": "^19.0.0",
@@ -38,12 +54,21 @@
     "tsx": "^4.20.0",
     "typescript": "^5.9.3"
   },
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
-      "inject": ["@deepseek-ai/dsh-client-ui-plugin-manager", "@deepseek-ai/dsh-client-ui-workspace", "@deepseek-ai/dsh-client-ui-context-menu"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-context-menu"
+      ]
     }
   }
 }
