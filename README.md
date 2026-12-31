@@ -29,19 +29,19 @@
 
 ## 安装
 
-运行环境：Node.js `>=24.9.0`、DSH `0.2.2-rc.3` 至 `0.2.2`，以及 `@dsh-plugin/dsh-loader >=2.0.0-dev.43799314028`。此目录为插件源码，先构建再从本地路径安装：
+运行环境：Node.js `>=24.22.3 || >=26.13.1`、DSH `^0.4.1-alpha.1`。此目录为插件源码，先构建再从本地路径安装：
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm build
-dsh plugin --profile web add 'C:\Projects\self\dsh-plugins\dsh-workspace-group' '@dsh-plugin/dsh-loader@2.0.0-dev.43799314028'
+dsh plugin --profile web add '.\'
 ```
 
 首次安装后刷新 DSH 页面；宿主提示需要重启时，重启 DSH Web 进程。
 
 ## 数据与界面
 
-配置由 loader 的 config-api 保存到 `<profile>/config/dsh-workspace-group/config.json`，无需额外 HTTP 路由。写入前读取最新修订号；保存失败时显示错误并保留已保存布局，可再次执行操作。
+配置由 `@dsh-plugin/dsh-config-api` 保存到 `<profile>/config/dsh-workspace-group/config.json`，无需额外 HTTP 路由。写入前读取最新修订号；保存失败时显示错误并保留已保存布局，可再次执行操作。
 
 插件复用宿主的工作区和会话节点，通过 CSS 展示顺序呈现分区。宿主的“按工作区”视图显示完整分区；“工作区树”视图继续遵守父工作区的展开状态，子工作区可见时显示其分区归属。搜索结果和“单一列表”视图继续使用宿主的会话展示。插件启用期间，工作区拖动用于归类，分区内的顺序跟随宿主已有顺序。禁用插件后移除分区标题与展示样式，宿主列表恢复原状；再次启用会读取已保存的分区。
 
